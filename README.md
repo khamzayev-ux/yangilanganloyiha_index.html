@@ -1,1 +1,0 @@
-# yangilanganloyiha_index.html

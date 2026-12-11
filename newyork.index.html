@@ -1,0 +1,1735 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ko'pyoqlarda ichki kesim yasash — E-Board Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b1120;
+            color: #f8fafc;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* Custom Scrollbar for side panels */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(71, 85, 105, 0.6);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(100, 116, 139, 0.9);
+        }
+
+        /* Subtle grid background for E-Board studio aesthetic */
+        #viewport-container {
+            background: radial-gradient(circle at center, #162238 0%, #090e1a 100%);
+        }
+
+        /* Vertex 3D floating labels */
+        .vertex-label {
+            position: absolute;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            font-weight: 700;
+            font-size: 13px;
+            color: #e2e8f0;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 2px #000;
+            background: rgba(15, 23, 42, 0.65);
+            padding: 1px 5px;
+            border-radius: 4px;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            transition: opacity 0.15s ease;
+        }
+
+        .section-point-label {
+            position: absolute;
+            pointer-events: none;
+            transform: translate(-50%, -145%);
+            font-weight: 800;
+            font-size: 13px;
+            color: #fef08a;
+            background: rgba(180, 83, 9, 0.9);
+            padding: 2px 7px;
+            border-radius: 6px;
+            border: 1px solid #fde047;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+        }
+
+        .aux-point-label {
+            position: absolute;
+            pointer-events: none;
+            transform: translate(-50%, -140%);
+            font-weight: 700;
+            font-size: 12px;
+            color: #e0f2fe;
+            background: rgba(2, 132, 199, 0.9);
+            padding: 1px 6px;
+            border-radius: 5px;
+            border: 1px solid #38bdf8;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
+        }
+
+        /* Range input styling */
+        input[type="range"] {
+            accent-color: #38bdf8;
+        }
+
+        /* Glassmorphism panel */
+        .studio-panel {
+            background: rgba(15, 23, 42, 0.86);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(51, 65, 85, 0.7);
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col">
+
+    <!-- TOP HEADER BAR -->
+    <header class="h-14 px-4 bg-slate-900/95 border-b border-slate-800 flex items-center justify-between z-30 shrink-0 shadow-lg">
+        <!-- Brand & Title -->
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-md shadow-sky-500/20">
+                <i class="fa-solid fa-cubes text-white text-lg"></i>
+            </div>
+            <div>
+                <h1 class="text-sm sm:text-base font-bold tracking-tight text-white leading-tight">
+                    Ko'pyoqlarda ichki kesim yasash
+                </h1>
+                <p class="text-[11px] text-sky-400 font-medium hidden sm:block">
+                    E-Board Studio • Interaktiv 3D Stereometriya Doskasi
+                </p>
+            </div>
+        </div>
+
+        <!-- Center Status Pill -->
+        <div id="status-banner" class="hidden md:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-800/90 border border-slate-700 text-xs text-slate-200">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="status-text">Kesim yasash uchun shakl qirralari yoki uchlarida 3 ta nuqta belgilang (0/3)</span>
+        </div>
+
+        <!-- Top-Right Mandatory Badge: "Mirziyo yaxshi bola" -->
+        <div class="flex items-center gap-2">
+            <div class="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-emerald-500/20 via-teal-500/20 to-sky-500/20 border border-emerald-400/50 shadow-sm flex items-center gap-2">
+                <i class="fa-solid fa-star text-amber-400 text-xs"></i>
+                <span class="text-xs sm:text-sm font-extrabold tracking-wide text-emerald-300">
+                    Mirziyo yaxshi bola
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN STUDIO WORKSPACE -->
+    <div class="flex-1 flex flex-col lg:flex-row relative overflow-hidden">
+
+        <!-- LEFT SIDEBAR: Polyhedron Settings & Dimensions -->
+        <aside id="left-panel" class="w-full lg:w-80 studio-panel border-r border-slate-800 flex flex-col z-20 max-h-[42vh] lg:max-h-full overflow-y-auto shrink-0">
+            <div class="p-4 space-y-4">
+                <!-- Polyhedron Selector -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                        <i class="fa-solid fa-shapes text-sky-400 mr-1.5"></i>Ko'pyoq turini tanlang
+                    </label>
+                    <select id="polyhedron-select" class="w-full bg-slate-800/90 border border-slate-700 text-white text-sm rounded-xl px-3 py-2.5 focus:outline-none focus:border-sky-500 transition">
+                        <option value="cube">Kub (Muntazam geksaedr)</option>
+                        <option value="rect_prism">To'g'ri burchakli parallelepiped</option>
+                        <option value="tri_prism">Muntazam uchburchakli prizma</option>
+                        <option value="sq_pyramid">Muntazam to'rtburchakli piramida</option>
+                        <option value="tetrahedron">Muntazam uchburchakli piramida (Tetraedr)</option>
+                    </select>
+                </div>
+
+                <!-- Edge Lengths Input (Tomon uzunliklarini kiritish) -->
+                <div class="bg-slate-900/70 p-3.5 rounded-xl border border-slate-800 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                            <i class="fa-solid fa-ruler-combined text-sky-400 mr-1.5"></i>Tomon uzunliklari (sm)
+                        </span>
+                        <button id="reset-dims-btn" class="text-[11px] text-sky-400 hover:text-sky-300 underline">Standart</button>
+                    </div>
+
+                    <!-- Dimension A -->
+                    <div id="dim-a-group">
+                        <div class="flex justify-between text-xs mb-1">
+                            <label for="input-a" id="label-a" class="text-slate-300 font-medium">Asos tomoni (a):</label>
+                            <input type="number" id="input-a" value="6" min="1" max="20" step="0.5" class="w-16 bg-slate-800 border border-slate-700 rounded-md px-1.5 py-0.5 text-right text-sky-300 font-bold text-xs focus:outline-none focus:border-sky-500">
+                        </div>
+                        <input type="range" id="slider-a" value="6" min="2" max="15" step="0.5" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+                    </div>
+
+                    <!-- Dimension B (for rectangular prism) -->
+                    <div id="dim-b-group" class="hidden">
+                        <div class="flex justify-between text-xs mb-1">
+                            <label for="input-b" class="text-slate-300 font-medium">Asos eni (b):</label>
+                            <input type="number" id="input-b" value="4" min="1" max="20" step="0.5" class="w-16 bg-slate-800 border border-slate-700 rounded-md px-1.5 py-0.5 text-right text-sky-300 font-bold text-xs focus:outline-none focus:border-sky-500">
+                        </div>
+                        <input type="range" id="slider-b" value="4" min="2" max="15" step="0.5" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+                    </div>
+
+                    <!-- Dimension H (height for prism / pyramid) -->
+                    <div id="dim-h-group" class="hidden">
+                        <div class="flex justify-between text-xs mb-1">
+                            <label for="input-h" class="text-slate-300 font-medium">Balandligi (h):</label>
+                            <input type="number" id="input-h" value="7" min="1" max="20" step="0.5" class="w-16 bg-slate-800 border border-slate-700 rounded-md px-1.5 py-0.5 text-right text-sky-300 font-bold text-xs focus:outline-none focus:border-sky-500">
+                        </div>
+                        <input type="range" id="slider-h" value="7" min="2" max="15" step="0.5" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+                    </div>
+                </div>
+
+                <!-- Selected 3 Points List & Fine-Tuner -->
+                <div class="bg-slate-900/70 p-3.5 rounded-xl border border-slate-800 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-amber-400">
+                            <i class="fa-solid fa-location-dot mr-1.5"></i>Tanlangan nuqtalar (<span id="point-count">0</span>/3)
+                        </span>
+                        <button id="clear-points-btn" class="text-xs px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 border border-rose-500/30 transition">
+                            Tozalash
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-400 leading-relaxed">
+                        3D shakldagi istalgan uchga yoki qirra ustiga bosing. 3 ta nuqta tanlanganda kesim avtomatik quriladi.
+                    </p>
+                    <div id="selected-points-list" class="space-y-2 pt-1">
+                        <!-- Dynamically populated point cards -->
+                        <div class="text-xs text-slate-500 italic text-center py-2 border border-dashed border-slate-800 rounded-lg">
+                            Hali nuqtalar belgilanmagan
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Presets (Tayyor misollar) -->
+                <div>
+                    <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                        <i class="fa-solid fa-wand-magic-sparkles text-purple-400 mr-1.5"></i>Tezkor kesim namunalari
+                    </span>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="preset-1" class="text-xs py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition text-left flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span> Diagonal kesim
+                        </button>
+                        <button id="preset-2" class="text-xs py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition text-left flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span> Qirra o'rtalari
+                        </button>
+                        <button id="preset-3" class="text-xs py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition text-left flex items-center gap-1.5 col-span-2">
+                            <span class="w-2 h-2 rounded-full bg-sky-400 shrink-0"></span> Oltiburchakli / Ko'pburchakli kesim
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- CENTER 3D VIEWPORT & E-BOARD CANVAS -->
+        <main id="viewport-container" class="flex-1 relative overflow-hidden cursor-crosshair">
+            <!-- Three.js WebGL Canvas Container -->
+            <div id="three-canvas" class="w-full h-full"></div>
+
+            <!-- 2D HTML Overlay for Vertex & Cross-Section Point Labels -->
+            <div id="labels-layer" class="absolute inset-0 pointer-events-none overflow-hidden z-10"></div>
+
+            <!-- E-Board Freehand Annotation Drawing Canvas -->
+            <canvas id="draw-canvas" class="absolute inset-0 w-full h-full pointer-events-none z-20"></canvas>
+
+            <!-- Top-Left Camera Angle (Rakurs) Quick Controls -->
+            <div class="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 studio-panel p-1.5 rounded-xl shadow-lg">
+                <span class="text-[11px] font-semibold text-slate-400 px-2 hidden sm:inline">Rakurs:</span>
+                <button data-view="iso" class="view-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-600 text-white transition">Izometrik</button>
+                <button data-view="front" class="view-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Oldindan</button>
+                <button data-view="side" class="view-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Yondan</button>
+                <button data-view="top" class="view-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Yuqoridan</button>
+            </div>
+
+            <!-- Top-Right Transparency & Visual Options -->
+            <div class="absolute top-3 right-3 z-20 studio-panel p-2.5 rounded-xl shadow-lg flex flex-col gap-2 w-56">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="text-slate-300 font-medium"><i class="fa-solid fa-eye text-sky-400 mr-1"></i>Shaffoflik</span>
+                    <span id="opacity-val" class="text-sky-300 font-bold">22%</span>
+                </div>
+                <input type="range" id="opacity-slider" min="5" max="75" value="22" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+                <div class="flex items-center justify-between pt-1 border-t border-slate-700/70">
+                    <span class="text-[11px] text-slate-300">Harflarni ko'rsatish</span>
+                    <input type="checkbox" id="toggle-labels" checked class="w-4 h-4 rounded accent-sky-500 cursor-pointer">
+                </div>
+                <div class="flex items-center justify-between pt-1 border-t border-slate-700/70">
+                    <span class="text-[11px] text-sky-300 font-medium">Yordamchi chiziqlar (ko'k)</span>
+                    <input type="checkbox" id="toggle-helpers" checked class="w-4 h-4 rounded accent-sky-500 cursor-pointer">
+                </div>
+            </div>
+
+            <!-- Hover Snap Tooltip -->
+            <div id="hover-tooltip" class="hidden absolute pointer-events-none z-30 px-2.5 py-1 rounded-lg bg-slate-900/95 border border-amber-400/70 text-amber-300 text-xs font-semibold shadow-xl">
+                Nuqta qo'yish
+            </div>
+
+            <!-- Toast Notification Box (Replaces alert) -->
+            <div id="toast-box" class="hidden absolute top-16 left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-xl bg-rose-950/95 border border-rose-500 text-rose-100 text-xs sm:text-sm font-medium shadow-2xl flex items-center gap-2">
+                <i class="fa-solid fa-circle-exclamation text-rose-400"></i>
+                <span id="toast-msg">Xabar</span>
+            </div>
+
+            <!-- BOTTOM FLOATING E-BOARD TOOLBAR (Asboblar paneli) -->
+            <div class="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 studio-panel px-3 py-2 rounded-2xl shadow-2xl border border-slate-700/90 flex items-center gap-1.5 sm:gap-2">
+                <button id="tool-point" class="tool-btn active flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20 transition" title="Qirra va uchlarda 3 ta nuqta belgilash">
+                    <i class="fa-solid fa-crosshairs"></i>
+                    <span>Nuqta belgilash</span>
+                </button>
+
+                <button id="tool-orbit" class="tool-btn flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition" title="Shaklni istalgan rakursda aylantirish">
+                    <i class="fa-solid fa-rotate"></i>
+                    <span class="hidden sm:inline">Aylantirish</span>
+                </button>
+
+                <div class="h-6 w-px bg-slate-700 mx-0.5"></div>
+
+                <button id="tool-draw" class="tool-btn flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition" title="E-Board doskada qalam bilan chizish">
+                    <i class="fa-solid fa-pen"></i>
+                    <span class="hidden sm:inline">Doska qalami</span>
+                </button>
+
+                <button id="tool-clear-draw" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition" title="Chizilgan izlarini o'chirish">
+                    <i class="fa-solid fa-eraser"></i>
+                </button>
+
+                <div class="h-6 w-px bg-slate-700 mx-0.5"></div>
+
+                <button id="tool-helpers" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/50 transition" title="Ko'k siniq yordamchi chiziqlarni ko'rsatish / yashirish">
+                    <i class="fa-solid fa-diagram-project"></i>
+                    <span class="hidden md:inline">Yordamchi chiziq</span>
+                </button>
+
+                <button id="tool-reset-all" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 transition" title="Kesim nuqtalarini tozalash">
+                    <i class="fa-solid fa-trash-can"></i>
+                    <span class="hidden md:inline">Tozalash</span>
+                </button>
+            </div>
+        </main>
+
+        <!-- RIGHT SIDEBAR: Geometric Calculations (Shakl va kesim yuzi & perimetri) -->
+        <aside class="w-full lg:w-80 studio-panel border-l border-slate-800 flex flex-col z-20 max-h-[38vh] lg:max-h-full overflow-y-auto shrink-0">
+            <div class="p-4 space-y-4">
+                <!-- Polyhedron Metrics Card -->
+                <div class="bg-slate-900/80 rounded-2xl p-4 border border-sky-500/30 shadow-inner">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-cube"></i> Shakl o'lchamlari
+                        </h2>
+                        <span id="poly-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 font-semibold">Kub</span>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between bg-slate-800/60 px-3 py-2 rounded-xl">
+                            <span class="text-xs text-slate-300">To'la sirt yuzi (S<sub>shakl</sub>):</span>
+                            <span id="poly-area" class="text-sm font-extrabold text-white">216.00 sm²</span>
+                        </div>
+                        <div class="flex items-center justify-between bg-slate-800/60 px-3 py-2 rounded-xl">
+                            <span class="text-xs text-slate-300">Qirralar yig'indisi (P<sub>shakl</sub>):</span>
+                            <span id="poly-perim" class="text-sm font-extrabold text-sky-300">72.00 sm</span>
+                        </div>
+                        <div class="flex items-center justify-between bg-slate-800/60 px-3 py-2 rounded-xl">
+                            <span class="text-xs text-slate-300">Hajmi (V):</span>
+                            <span id="poly-vol" class="text-sm font-bold text-slate-200">216.00 sm³</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cross-Section Metrics Card -->
+                <div class="bg-gradient-to-b from-amber-950/35 to-slate-900/90 rounded-2xl p-4 border border-amber-500/40 shadow-lg">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-layer-group"></i> Ichki kesim natijasi
+                        </h2>
+                        <span id="section-type-badge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold border border-amber-500/30">
+                            Kutilmoqda
+                        </span>
+                    </div>
+
+                    <div id="section-results-body" class="space-y-2.5">
+                        <div class="flex items-center justify-between bg-slate-900/80 px-3 py-2.5 rounded-xl border border-amber-500/20">
+                            <span class="text-xs text-slate-300">Kesim yuzi (S<sub>kesim</sub>):</span>
+                            <span id="section-area" class="text-base font-extrabold text-amber-400">—</span>
+                        </div>
+                        <div class="flex items-center justify-between bg-slate-900/80 px-3 py-2.5 rounded-xl border border-amber-500/20">
+                            <span class="text-xs text-slate-300">Kesim perimetri (P<sub>kesim</sub>):</span>
+                            <span id="section-perim" class="text-base font-extrabold text-emerald-400">—</span>
+                        </div>
+
+                        <!-- Section Edges Breakdown -->
+                        <div class="pt-2 border-t border-slate-800">
+                            <span class="block text-[11px] font-semibold text-slate-400 mb-1.5">Kesim tomonlari uzunliklari:</span>
+                            <div id="section-sides-list" class="text-xs text-slate-400 space-y-1 max-h-36 overflow-y-auto pr-1">
+                                <p class="italic text-slate-500">Kesim hosil qilish uchun 3 ta nuqta tanlang.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Geometric Axiom Hint Box -->
+                <div id="construction-steps-box" class="p-3 rounded-xl bg-sky-950/35 border border-sky-500/30 text-[11px] text-sky-100/95 leading-relaxed space-y-1.5">
+                    <div class="font-bold text-sky-300 flex items-center gap-1.5">
+                        <i class="fa-solid fa-compass-drafting text-sky-400"></i>
+                        <span>Yasash bosqichlari (Izlar usuli):</span>
+                    </div>
+                    <div id="construction-steps-content" class="text-slate-300 space-y-1">
+                        <p>1. Bir yoqda yotgan ikki nuqtani <span class="text-sky-400 font-semibold">ko'k siniq chiziq</span> bilan tutashtiring.</p>
+                        <p>2. Chiziqni asos qirrasi davomi bilan kesishguncha davom ettirib <span class="text-sky-300 font-semibold">X₁, X₂</span> yordamchi nuqtalarni toping.</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <script>
+        /**
+         * KO'PYOQLARDA ICHKI KESIM YASASH — E-BOARD STUDIO
+         * Interactive 3D Stereometry & Cross-Section Construction Engine
+         */
+
+        // --- GLOBAL STATE ---
+        const state = {
+            polyType: 'cube',
+            dims: { a: 6, b: 4, h: 7 },
+            opacity: 0.22,
+            showLabels: true,
+            showHelpers: true,
+            tool: 'point', // 'point' | 'orbit' | 'draw'
+            selectedPoints: [], // Array of { edgeIndex, t, pos: THREE.Vector3, label: string }
+            polyData: null, // { vertices: [], edges: [], faces: [], name: '' }
+            sectionPolygon: [] // Array of THREE.Vector3 in cyclic order
+        };
+
+        // --- THREE.JS SCENE SETUP ---
+        const container = document.getElementById('three-canvas');
+        const labelsLayer = document.getElementById('labels-layer');
+        const scene = new THREE.Scene();
+
+        const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 1000);
+        camera.position.set(11, 9, 13);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.sortObjects = true;
+        container.appendChild(renderer.domElement);
+
+        // OrbitControls for 360-degree viewing (ixtiyoriy rakurs)
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.07;
+        controls.minDistance = 4;
+        controls.maxDistance = 45;
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+        scene.add(ambientLight);
+
+        const dirLight1 = new THREE.DirectionalLight(0x7dd3fc, 0.9);
+        dirLight1.position.set(12, 20, 15);
+        scene.add(dirLight1);
+
+        const dirLight2 = new THREE.DirectionalLight(0xfde047, 0.45);
+        dirLight2.position.set(-15, -10, -12);
+        scene.add(dirLight2);
+
+        // Subtle Studio Floor Grid
+        const gridHelper = new THREE.GridHelper(24, 24, 0x334155, 0x1e293b);
+        gridHelper.position.y = -4.5;
+        scene.add(gridHelper);
+
+        // Groups for clean rebuilding
+        const polyGroup = new THREE.Group();
+        const sectionGroup = new THREE.Group();
+        const markersGroup = new THREE.Group();
+        const helperGroup = new THREE.Group();
+        scene.add(polyGroup);
+        scene.add(sectionGroup);
+        scene.add(markersGroup);
+        scene.add(helperGroup);
+
+        // Hover indicator sphere
+        const hoverSphere = new THREE.Mesh(
+            new THREE.SphereGeometry(0.18, 20, 20),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9 })
+        );
+        hoverSphere.visible = false;
+        scene.add(hoverSphere);
+
+        // Label DOM pools
+        let vertexLabelElements = [];
+        let sectionLabelElements = [];
+        let helperLabelElements = [];
+
+        // --- POLYHEDRON GEOMETRY GENERATORS ---
+        function buildPolyhedronData(type, dims) {
+            const { a, b, h } = dims;
+            let vertices = [];
+            let names = [];
+            let edges = [];
+            let faces = [];
+            let title = '';
+            let surfaceArea = 0;
+            let edgePerimeter = 0;
+            let volume = 0;
+
+            if (type === 'cube') {
+                title = 'Kub';
+                const s = a / 2;
+                vertices = [
+                    new THREE.Vector3(-s, -s,  s), // 0: A
+                    new THREE.Vector3( s, -s,  s), // 1: B
+                    new THREE.Vector3( s, -s, -s), // 2: C
+                    new THREE.Vector3(-s, -s, -s), // 3: D
+                    new THREE.Vector3(-s,  s,  s), // 4: A1
+                    new THREE.Vector3( s,  s,  s), // 5: B1
+                    new THREE.Vector3( s,  s, -s), // 6: C1
+                    new THREE.Vector3(-s,  s, -s)  // 7: D1
+                ];
+                names = ['A', 'B', 'C', 'D', 'A₁', 'B₁', 'C₁', 'D₁'];
+                edges = [
+                    [0,1], [1,2], [2,3], [3,0],
+                    [4,5], [5,6], [6,7], [7,4],
+                    [0,4], [1,5], [2,6], [3,7]
+                ];
+                faces = [
+                    [0, 3, 2, 1], // bottom
+                    [4, 5, 6, 7], // top
+                    [0, 1, 5, 4], // front
+                    [1, 2, 6, 5], // right
+                    [2, 3, 7, 6], // back
+                    [3, 0, 4, 7]  // left
+                ];
+                surfaceArea = 6 * a * a;
+                edgePerimeter = 12 * a;
+                volume = a * a * a;
+            }
+            else if (type === 'rect_prism') {
+                title = 'Parallelepiped';
+                const sx = a / 2, sy = h / 2, sz = b / 2;
+                vertices = [
+                    new THREE.Vector3(-sx, -sy,  sz), // A
+                    new THREE.Vector3( sx, -sy,  sz), // B
+                    new THREE.Vector3( sx, -sy, -sz), // C
+                    new THREE.Vector3(-sx, -sy, -sz), // D
+                    new THREE.Vector3(-sx,  sy,  sz), // A1
+                    new THREE.Vector3( sx,  sy,  sz), // B1
+                    new THREE.Vector3( sx,  sy, -sz), // C1
+                    new THREE.Vector3(-sx,  sy, -sz)  // D1
+                ];
+                names = ['A', 'B', 'C', 'D', 'A₁', 'B₁', 'C₁', 'D₁'];
+                edges = [
+                    [0,1], [1,2], [2,3], [3,0],
+                    [4,5], [5,6], [6,7], [7,4],
+                    [0,4], [1,5], [2,6], [3,7]
+                ];
+                faces = [
+                    [0, 3, 2, 1],
+                    [4, 5, 6, 7],
+                    [0, 1, 5, 4],
+                    [1, 2, 6, 5],
+                    [2, 3, 7, 6],
+                    [3, 0, 4, 7]
+                ];
+                surfaceArea = 2 * (a * b + a * h + b * h);
+                edgePerimeter = 4 * (a + b + h);
+                volume = a * b * h;
+            }
+            else if (type === 'tri_prism') {
+                title = 'Uchburchakli prizma';
+                const R = a / Math.sqrt(3);
+                const sy = h / 2;
+                const angles = [Math.PI / 2, Math.PI / 2 + (2 * Math.PI) / 3, Math.PI / 2 + (4 * Math.PI) / 3];
+                vertices = [
+                    new THREE.Vector3(R * Math.cos(angles[0]), -sy, R * Math.sin(angles[0])), // A
+                    new THREE.Vector3(R * Math.cos(angles[1]), -sy, R * Math.sin(angles[1])), // B
+                    new THREE.Vector3(R * Math.cos(angles[2]), -sy, R * Math.sin(angles[2])), // C
+                    new THREE.Vector3(R * Math.cos(angles[0]),  sy, R * Math.sin(angles[0])), // A1
+                    new THREE.Vector3(R * Math.cos(angles[1]),  sy, R * Math.sin(angles[1])), // B1
+                    new THREE.Vector3(R * Math.cos(angles[2]),  sy, R * Math.sin(angles[2]))  // C1
+                ];
+                names = ['A', 'B', 'C', 'A₁', 'B₁', 'C₁'];
+                edges = [
+                    [0,1], [1,2], [2,0],
+                    [3,4], [4,5], [5,3],
+                    [0,3], [1,4], [2,5]
+                ];
+                faces = [
+                    [0, 2, 1],
+                    [3, 4, 5],
+                    [0, 1, 4, 3],
+                    [1, 2, 5, 4],
+                    [2, 0, 3, 5]
+                ];
+                const baseArea = (Math.sqrt(3) / 4) * a * a;
+                surfaceArea = 2 * baseArea + 3 * a * h;
+                edgePerimeter = 6 * a + 3 * h;
+                volume = baseArea * h;
+            }
+            else if (type === 'sq_pyramid') {
+                title = "To'rtburchakli piramida";
+                const s = a / 2;
+                const sy = h / 2;
+                vertices = [
+                    new THREE.Vector3(-s, -sy,  s), // 0: A
+                    new THREE.Vector3( s, -sy,  s), // 1: B
+                    new THREE.Vector3( s, -sy, -s), // 2: C
+                    new THREE.Vector3(-s, -sy, -s), // 3: D
+                    new THREE.Vector3( 0,  sy,  0)  // 4: S (Apex)
+                ];
+                names = ['A', 'B', 'C', 'D', 'S'];
+                edges = [
+                    [0,1], [1,2], [2,3], [3,0],
+                    [0,4], [1,4], [2,4], [3,4]
+                ];
+                faces = [
+                    [0, 3, 2, 1],
+                    [0, 1, 4],
+                    [1, 2, 4],
+                    [2, 3, 4],
+                    [3, 0, 4]
+                ];
+                const apothem = Math.sqrt(h * h + (a / 2) * (a / 2));
+                const lateralEdge = Math.sqrt(h * h + (a * Math.SQRT2 / 2) ** 2);
+                surfaceArea = a * a + 2 * a * apothem;
+                edgePerimeter = 4 * a + 4 * lateralEdge;
+                volume = (1 / 3) * a * a * h;
+            }
+            else if (type === 'tetrahedron') {
+                title = 'Tetraedr';
+                const R = a / Math.sqrt(3);
+                const H = a * Math.sqrt(2 / 3);
+                const sy = H / 2;
+                const angles = [Math.PI / 2, Math.PI / 2 + (2 * Math.PI) / 3, Math.PI / 2 + (4 * Math.PI) / 3];
+                vertices = [
+                    new THREE.Vector3(R * Math.cos(angles[0]), -sy, R * Math.sin(angles[0])), // A
+                    new THREE.Vector3(R * Math.cos(angles[1]), -sy, R * Math.sin(angles[1])), // B
+                    new THREE.Vector3(R * Math.cos(angles[2]), -sy, R * Math.sin(angles[2])), // C
+                    new THREE.Vector3(0, sy, 0) // S
+                ];
+                names = ['A', 'B', 'C', 'S'];
+                edges = [
+                    [0,1], [1,2], [2,0],
+                    [0,3], [1,3], [2,3]
+                ];
+                faces = [
+                    [0, 2, 1],
+                    [0, 1, 3],
+                    [1, 2, 3],
+                    [2, 0, 3]
+                ];
+                surfaceArea = Math.sqrt(3) * a * a;
+                edgePerimeter = 6 * a;
+                volume = (a * a * a) / (6 * Math.SQRT2);
+            }
+
+            // Adjust floor grid right under polyhedron base
+            const minY = Math.min(...vertices.map(v => v.y));
+            gridHelper.position.y = minY - 0.05;
+
+            return { vertices, names, edges, faces, title, surfaceArea, edgePerimeter, volume };
+        }
+
+        // --- RENDER POLYHEDRON IN 3D ---
+        let edgeHitMeshes = [];
+        let vertexHitMeshes = [];
+
+        function renderPolyhedron() {
+            // Clear existing
+            while (polyGroup.children.length > 0) polyGroup.remove(polyGroup.children[0]);
+            edgeHitMeshes = [];
+            vertexHitMeshes = [];
+
+            const data = buildPolyhedronData(state.polyType, state.dims);
+            state.polyData = data;
+
+            // Update Polyhedron Stats UI
+            document.getElementById('poly-badge').textContent = data.title;
+            document.getElementById('poly-area').textContent = `${data.surfaceArea.toFixed(2)} sm²`;
+            document.getElementById('poly-perim').textContent = `${data.edgePerimeter.toFixed(2)} sm`;
+            document.getElementById('poly-vol').textContent = `${data.volume.toFixed(2)} sm³`;
+
+            // 1. Build Translucent Faces
+            const faceGeom = new THREE.BufferGeometry();
+            const positions = [];
+            data.faces.forEach(face => {
+                // Fan triangulation for convex polygon face
+                for (let i = 1; i < face.length - 1; i++) {
+                    const v0 = data.vertices[face[0]];
+                    const v1 = data.vertices[face[i]];
+                    const v2 = data.vertices[face[i + 1]];
+                    positions.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
+                }
+            });
+            faceGeom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            faceGeom.computeVertexNormals();
+
+            const faceMat = new THREE.MeshPhysicalMaterial({
+                color: 0x38bdf8,
+                transparent: true,
+                opacity: state.opacity,
+                roughness: 0.15,
+                metalness: 0.05,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+            const faceMesh = new THREE.Mesh(faceGeom, faceMat);
+            polyGroup.add(faceMesh);
+
+            // 2. Build Crisp Visible Edges + Invisible Raycast Hit Cylinders
+            const edgeLineMat = new THREE.LineBasicMaterial({ color: 0x7dd3fc, linewidth: 2 });
+            const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+
+            data.edges.forEach((edge, idx) => {
+                const p1 = data.vertices[edge[0]];
+                const p2 = data.vertices[edge[1]];
+
+                // Visual Line
+                const lineGeom = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+                const line = new THREE.Line(lineGeom, edgeLineMat);
+                polyGroup.add(line);
+
+                // Raycast cylinder for effortless edge clicking
+                const dir = new THREE.Vector3().subVectors(p2, p1);
+                const len = dir.length();
+                const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+                const cylGeom = new THREE.CylinderGeometry(0.24, 0.24, len, 8);
+                const cylMesh = new THREE.Mesh(cylGeom, hitMat);
+                cylMesh.position.copy(mid);
+                cylMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+                cylMesh.userData = { type: 'edge', edgeIndex: idx };
+                polyGroup.add(cylMesh);
+                edgeHitMeshes.push(cylMesh);
+            });
+
+            // 3. Build Vertex Nodes & Hit Spheres
+            const vertGeom = new THREE.SphereGeometry(0.11, 16, 16);
+            const vertMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+            const vertHitGeom = new THREE.SphereGeometry(0.32, 12, 12);
+
+            data.vertices.forEach((v, idx) => {
+                const vMesh = new THREE.Mesh(vertGeom, vertMat);
+                vMesh.position.copy(v);
+                polyGroup.add(vMesh);
+
+                const vHit = new THREE.Mesh(vertHitGeom, hitMat);
+                vHit.position.copy(v);
+                vHit.userData = { type: 'vertex', vertexIndex: idx };
+                polyGroup.add(vHit);
+                vertexHitMeshes.push(vHit);
+            });
+
+            // Rebuild DOM Vertex Labels
+            rebuildVertexLabels();
+
+            // Recompute selected points positions if dimensions changed
+            updateSelectedPointsPositions();
+            computeAndRenderSection();
+        }
+
+        function rebuildVertexLabels() {
+            vertexLabelElements.forEach(item => item.el.remove());
+            vertexLabelElements = [];
+            if (!state.polyData) return;
+
+            state.polyData.names.forEach((name, idx) => {
+                const div = document.createElement('div');
+                div.className = 'vertex-label';
+                div.textContent = name;
+                labelsLayer.appendChild(div);
+                vertexLabelElements.push({ el: div, vertexIndex: idx });
+            });
+        }
+
+        // --- POINT SELECTION & SECTION COMPUTATION ---
+        function getPointPositionOnEdge(edgeIndex, t) {
+            const edge = state.polyData.edges[edgeIndex];
+            const p1 = state.polyData.vertices[edge[0]];
+            const p2 = state.polyData.vertices[edge[1]];
+            return new THREE.Vector3().lerpVectors(p1, p2, t);
+        }
+
+        function getPointDescription(pt) {
+            const edge = state.polyData.edges[pt.edgeIndex];
+            const n1 = state.polyData.names[edge[0]];
+            const n2 = state.polyData.names[edge[1]];
+            if (pt.t <= 0.02) return `${n1} uchi`;
+            if (pt.t >= 0.98) return `${n2} uchi`;
+            if (Math.abs(pt.t - 0.5) <= 0.02) return `${n1}${n2} o'rtasi`;
+            return `${n1}${n2} qirrasi (${Math.round(pt.t * 100)}%)`;
+        }
+
+        function updateSelectedPointsPositions() {
+            state.selectedPoints.forEach((pt, idx) => {
+                pt.pos = getPointPositionOnEdge(pt.edgeIndex, pt.t);
+                pt.label = `P${idx + 1}`;
+            });
+        }
+
+        function addSelectionPoint(edgeIndex, t) {
+            // Snap close to endpoints (0 or 1) or midpoint (0.5) for clean classroom geometry
+            if (t < 0.06) t = 0;
+            else if (t > 0.94) t = 1;
+            else if (Math.abs(t - 0.5) < 0.05) t = 0.5;
+
+            const newPos = getPointPositionOnEdge(edgeIndex, t);
+
+            // Prevent duplicate point
+            for (const existing of state.selectedPoints) {
+                if (existing.pos.distanceTo(newPos) < 0.08) {
+                    showToast("Bu nuqta allaqachon belgilangan! Boshqa joyni tanlang.");
+                    return;
+                }
+            }
+
+            if (state.selectedPoints.length >= 3) {
+                // Replace oldest or reset for new 3 points
+                state.selectedPoints.shift();
+            }
+
+            state.selectedPoints.push({
+                edgeIndex,
+                t,
+                pos: newPos,
+                label: `P${state.selectedPoints.length + 1}`
+            });
+
+            updateSelectedPointsPositions();
+            renderPointsUI();
+            computeAndRenderSection();
+        }
+
+        function renderPointsUI() {
+            const listEl = document.getElementById('selected-points-list');
+            const countEl = document.getElementById('point-count');
+            const statusText = document.getElementById('status-text');
+
+            countEl.textContent = state.selectedPoints.length;
+
+            if (state.selectedPoints.length === 0) {
+                listEl.innerHTML = `<div class="text-xs text-slate-500 italic text-center py-2 border border-dashed border-slate-800 rounded-lg">Hali nuqtalar belgilanmagan</div>`;
+                statusText.textContent = "Kesim yasash uchun shakl qirralari yoki uchlarida 3 ta nuqta belgilang (0/3)";
+                return;
+            }
+
+            if (state.selectedPoints.length < 3) {
+                statusText.textContent = `Yana ${3 - state.selectedPoints.length} ta nuqta belgilang (${state.selectedPoints.length}/3)`;
+            } else {
+                statusText.textContent = "Ichki kesim muvaffaqiyatli qurildi! Nuqtalar o'rnini o'zgartirishingiz mumkin.";
+            }
+
+            listEl.innerHTML = '';
+            state.selectedPoints.forEach((pt, idx) => {
+                const card = document.createElement('div');
+                card.className = 'bg-slate-800/80 border border-slate-700 rounded-xl p-2.5 space-y-1.5';
+                card.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="w-5 h-5 rounded-md bg-amber-500 text-slate-950 font-extrabold text-xs flex items-center justify-center">P${idx + 1}</span>
+                            <span class="text-xs font-semibold text-slate-200">${getPointDescription(pt)}</span>
+                        </div>
+                        <button data-remove="${idx}" class="text-slate-400 hover:text-rose-400 text-xs px-1" title="O'chirish">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-slate-400">Siljitish:</span>
+                        <input type="range" data-slide="${idx}" min="0" max="1" step="0.05" value="${pt.t}" class="flex-1 h-1 bg-slate-700 rounded-lg cursor-pointer">
+                    </div>
+                `;
+                listEl.appendChild(card);
+            });
+
+            // Bind remove & slider events
+            listEl.querySelectorAll('button[data-remove]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const idx = parseInt(e.currentTarget.getAttribute('data-remove'));
+                    state.selectedPoints.splice(idx, 1);
+                    updateSelectedPointsPositions();
+                    renderPointsUI();
+                    computeAndRenderSection();
+                });
+            });
+
+            listEl.querySelectorAll('input[data-slide]').forEach(slider => {
+                slider.addEventListener('input', (e) => {
+                    const idx = parseInt(e.target.getAttribute('data-slide'));
+                    state.selectedPoints[idx].t = parseFloat(e.target.value);
+                    updateSelectedPointsPositions();
+                    // Update label text without re-rendering slider focus
+                    const descSpan = e.target.closest('div.bg-slate-800\\/80').querySelector('.text-slate-200');
+                    if (descSpan) descSpan.textContent = getPointDescription(state.selectedPoints[idx]);
+                    computeAndRenderSection();
+                });
+            });
+        }
+
+        // --- MATHEMATICAL PLANE-POLYHEDRON INTERSECTION ---
+        function computeAndRenderSection() {
+            // Clear previous section meshes, helper lines & markers
+            while (sectionGroup.children.length > 0) sectionGroup.remove(sectionGroup.children[0]);
+            while (markersGroup.children.length > 0) markersGroup.remove(markersGroup.children[0]);
+            while (helperGroup.children.length > 0) helperGroup.remove(helperGroup.children[0]);
+            sectionLabelElements.forEach(item => item.el.remove());
+            sectionLabelElements = [];
+            helperLabelElements.forEach(item => item.el.remove());
+            helperLabelElements = [];
+            state.sectionPolygon = [];
+
+            helperGroup.visible = state.showHelpers;
+
+            // Render selected point markers (P1, P2, P3)
+            const ptGeom = new THREE.SphereGeometry(0.17, 20, 20);
+            const ptMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+
+            state.selectedPoints.forEach((pt, idx) => {
+                const mesh = new THREE.Mesh(ptGeom, ptMat);
+                mesh.position.copy(pt.pos);
+                markersGroup.add(mesh);
+
+                const div = document.createElement('div');
+                div.className = 'section-point-label';
+                div.textContent = `P${idx + 1}`;
+                labelsLayer.appendChild(div);
+                sectionLabelElements.push({ el: div, pos: pt.pos });
+            });
+
+            // When 2 points are placed, show initial blue dashed segment if they share a face
+            if (state.selectedPoints.length === 2) {
+                buildGeometricHelpers(state.selectedPoints, null, null);
+                resetSectionStatsUI();
+                return;
+            }
+
+            if (state.selectedPoints.length < 3) {
+                updateConstructionStepsUI([]);
+                resetSectionStatsUI();
+                return;
+            }
+
+            // Compute Plane from P1, P2, P3
+            const p1 = state.selectedPoints[0].pos;
+            const p2 = state.selectedPoints[1].pos;
+            const p3 = state.selectedPoints[2].pos;
+
+            const v1 = new THREE.Vector3().subVectors(p2, p1);
+            const v2 = new THREE.Vector3().subVectors(p3, p1);
+            const normal = new THREE.Vector3().crossVectors(v1, v2);
+
+            if (normal.length() < 1e-5) {
+                showToast("Tanlangan 3 ta nuqta bir to'g'ri chiziqda yotibdi! Tekislik hosil bo'lmadi.");
+                resetSectionStatsUI();
+                return;
+            }
+            normal.normalize();
+
+            // Intersect Plane with all edges of the polyhedron
+            const EPS = 1e-5;
+            const rawIntersections = [];
+
+            state.polyData.edges.forEach(edge => {
+                const A = state.polyData.vertices[edge[0]];
+                const B = state.polyData.vertices[edge[1]];
+
+                const dA = normal.dot(new THREE.Vector3().subVectors(A, p1));
+                const dB = normal.dot(new THREE.Vector3().subVectors(B, p1));
+
+                if (Math.abs(dA) < EPS && Math.abs(dB) < EPS) {
+                    // Entire edge lies in the plane
+                    rawIntersections.push(A.clone(), B.clone());
+                } else if (Math.abs(dA) < EPS) {
+                    rawIntersections.push(A.clone());
+                } else if (Math.abs(dB) < EPS) {
+                    rawIntersections.push(B.clone());
+                } else if ((dA < 0 && dB > 0) || (dA > 0 && dB < 0)) {
+                    const t = dA / (dA - dB);
+                    const hit = new THREE.Vector3().lerpVectors(A, B, t);
+                    rawIntersections.push(hit);
+                }
+            });
+
+            // Deduplicate intersection points
+            const uniquePts = [];
+            rawIntersections.forEach(pt => {
+                if (!uniquePts.some(u => u.distanceTo(pt) < 1e-4)) {
+                    uniquePts.push(pt);
+                }
+            });
+
+            if (uniquePts.length < 3) {
+                resetSectionStatsUI();
+                return;
+            }
+
+            // Sort polygon vertices in cyclic (counter-clockwise) order around centroid on the plane
+            const centroid = new THREE.Vector3();
+            uniquePts.forEach(p => centroid.add(p));
+            centroid.divideScalar(uniquePts.length);
+
+            const refVec = new THREE.Vector3().subVectors(uniquePts[0], centroid).normalize();
+            const orthoVec = new THREE.Vector3().crossVectors(normal, refVec).normalize();
+
+            uniquePts.sort((a, b) => {
+                const va = new THREE.Vector3().subVectors(a, centroid);
+                const vb = new THREE.Vector3().subVectors(b, centroid);
+                const angA = Math.atan2(va.dot(orthoVec), va.dot(refVec));
+                const angB = Math.atan2(vb.dot(orthoVec), vb.dot(refVec));
+                return angA - angB;
+            });
+
+            state.sectionPolygon = uniquePts;
+
+            // Render Distinct Colored Cross-Section Polygon (Vibrant Amber/Orange-Gold contrasting with Cyan Polyhedron)
+            const secGeom = new THREE.BufferGeometry();
+            const secPositions = [];
+            for (let i = 1; i < uniquePts.length - 1; i++) {
+                secPositions.push(
+                    uniquePts[0].x, uniquePts[0].y, uniquePts[0].z,
+                    uniquePts[i].x, uniquePts[i].y, uniquePts[i].z,
+                    uniquePts[i + 1].x, uniquePts[i + 1].y, uniquePts[i + 1].z
+                );
+            }
+            secGeom.setAttribute('position', new THREE.Float32BufferAttribute(secPositions, 3));
+            secGeom.computeVertexNormals();
+
+            const secMat = new THREE.MeshPhysicalMaterial({
+                color: 0xf59e0b, // Bright Amber/Orange contrasting with sky-blue polyhedron
+                emissive: 0xd97706,
+                emissiveIntensity: 0.35,
+                transparent: true,
+                opacity: 0.78,
+                roughness: 0.25,
+                side: THREE.DoubleSide
+            });
+            const secMesh = new THREE.Mesh(secGeom, secMat);
+            sectionGroup.add(secMesh);
+
+            // Render Thick Glowing Perimeter Border of Cross-Section
+            const borderPts = [...uniquePts, uniquePts[0]];
+            const borderGeom = new THREE.BufferGeometry().setFromPoints(borderPts);
+            const borderMat = new THREE.LineBasicMaterial({ color: 0xfef08a, linewidth: 3 });
+            const borderLine = new THREE.Line(borderGeom, borderMat);
+            sectionGroup.add(borderLine);
+
+            // Add small intersection corner dots
+            const cornerGeom = new THREE.SphereGeometry(0.11, 14, 14);
+            const cornerMat = new THREE.MeshBasicMaterial({ color: 0xfb923c });
+            uniquePts.forEach(pt => {
+                const cMesh = new THREE.Mesh(cornerGeom, cornerMat);
+                cMesh.position.copy(pt);
+                sectionGroup.add(cMesh);
+            });
+
+            // Build Geometric Construction Helper Lines (Ko'k siniq yordamchi chiziqlar - Izlar usuli)
+            buildGeometricHelpers(state.selectedPoints, p1, normal, uniquePts);
+
+            // Calculate & Display Section Area and Perimeter
+            calculateSectionMetrics(uniquePts);
+        }
+
+        // --- GEOMETRIC CONSTRUCTION HELPER LINES (KO'K SINIQ CHIZIQLAR / IZLAR USULI) ---
+        function addBlueDashedLine(pStart, pEnd, isExtension = false) {
+            const geom = new THREE.BufferGeometry().setFromPoints([pStart, pEnd]);
+            const mat = new THREE.LineDashedMaterial({
+                color: isExtension ? 0x0284c7 : 0x38bdf8,
+                dashSize: isExtension ? 0.25 : 0.38,
+                gapSize: isExtension ? 0.22 : 0.22,
+                transparent: true,
+                opacity: isExtension ? 0.78 : 0.95
+            });
+            const line = new THREE.Line(geom, mat);
+            line.computeLineDistances(); // Required for dashed rendering in Three.js
+            helperGroup.add(line);
+        }
+
+        function addAuxPointMarker(pos, labelText) {
+            const sphere = new THREE.Mesh(
+                new THREE.SphereGeometry(0.13, 16, 16),
+                new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+            );
+            sphere.position.copy(pos);
+            helperGroup.add(sphere);
+
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(0.16, 0.23, 20),
+                new THREE.MeshBasicMaterial({ color: 0x7dd3fc, side: THREE.DoubleSide })
+            );
+            ring.position.copy(pos);
+            ring.lookAt(camera.position);
+            helperGroup.add(ring);
+
+            const div = document.createElement('div');
+            div.className = 'aux-point-label';
+            div.textContent = labelText;
+            labelsLayer.appendChild(div);
+            helperLabelElements.push({ el: div, pos: pos.clone() });
+        }
+
+        function getPointFaces(ptPos) {
+            const EPS = 1e-3;
+            const matchingFaces = [];
+            state.polyData.faces.forEach((face, fIdx) => {
+                const v0 = state.polyData.vertices[face[0]];
+                const v1 = state.polyData.vertices[face[1]];
+                const v2 = state.polyData.vertices[face[2]];
+                const fNormal = new THREE.Vector3()
+                    .subVectors(v1, v0)
+                    .cross(new THREE.Vector3().subVectors(v2, v0))
+                    .normalize();
+                const dist = Math.abs(fNormal.dot(new THREE.Vector3().subVectors(ptPos, v0)));
+                if (dist < EPS) matchingFaces.push(fIdx);
+            });
+            return matchingFaces;
+        }
+
+        function intersectLines3D(p1, d1, p2, d2) {
+            // Find closest approach between Line1(p1 + t*d1) and Line2(p2 + s*d2)
+            const cross = new THREE.Vector3().crossVectors(d1, d2);
+            const denom = cross.lengthSq();
+            if (denom < 1e-6) return null; // Parallel lines
+            const diff = new THREE.Vector3().subVectors(p2, p1);
+            const t = new THREE.Vector3().crossVectors(diff, d2).dot(cross) / denom;
+            const s = new THREE.Vector3().crossVectors(diff, d1).dot(cross) / denom;
+
+            const pt1 = p1.clone().addScaledVector(d1, t);
+            const pt2 = p2.clone().addScaledVector(d2, s);
+            if (pt1.distanceTo(pt2) > 0.05) return null; // Skew lines
+            return pt1;
+        }
+
+        function buildGeometricHelpers(pts, planeOrigin, planeNormal, sectionPts = []) {
+            const steps = [];
+            const auxNodes = [];
+            const maxReach = state.dims.a * 2.8;
+
+            // 1. Check pairs of selected points lying on a common face (Boshlang'ich iz chiziqlari)
+            for (let i = 0; i < pts.length; i++) {
+                for (let j = i + 1; j < pts.length; j++) {
+                    const A = pts[i].pos;
+                    const B = pts[j].pos;
+                    const facesA = getPointFaces(A);
+                    const facesB = getPointFaces(B);
+                    const sharedFace = facesA.find(f => facesB.includes(f));
+
+                    if (sharedFace !== undefined) {
+                        addBlueDashedLine(A, B, false);
+                        steps.push(`• <b>P${i + 1}</b> va <b>P${j + 1}</b> bir yoqda yotgani uchun ko'k siniq chiziq bilan tutashtirildi.`);
+
+                        // Extend line AB to intersect extended edges of the same face (Izlar usuli)
+                        const dirAB = new THREE.Vector3().subVectors(B, A).normalize();
+                        const faceVerts = state.polyData.faces[sharedFace];
+
+                        for (let k = 0; k < faceVerts.length; k++) {
+                            const E1 = state.polyData.vertices[faceVerts[k]];
+                            const E2 = state.polyData.vertices[faceVerts[(k + 1) % faceVerts.length]];
+                            const dirEdge = new THREE.Vector3().subVectors(E2, E1).normalize();
+
+                            const hit = intersectLines3D(A, dirAB, E1, dirEdge);
+                            if (hit && hit.distanceTo(A) < maxReach && hit.distanceTo(B) < maxReach) {
+                                // Check if hit lies strictly outside segment E1-E2 (exterior auxiliary trace point)
+                                const segLen = E1.distanceTo(E2);
+                                const d1 = hit.distanceTo(E1);
+                                const d2 = hit.distanceTo(E2);
+                                const isExterior = (d1 + d2) > segLen + 0.08;
+
+                                if (isExterior && !auxNodes.some(n => n.distanceTo(hit) < 0.15)) {
+                                    auxNodes.push(hit);
+                                    const xName = `X${auxNodes.length}`;
+                                    addAuxPointMarker(hit, xName);
+
+                                    // Dashed extension from closer of (A, B) to X_n
+                                    const closerPt = hit.distanceTo(A) < hit.distanceTo(B) ? A : B;
+                                    addBlueDashedLine(closerPt, hit, true);
+
+                                    // Dashed extension of the polyhedron edge to X_n
+                                    const closerEdgeEnd = hit.distanceTo(E1) < hit.distanceTo(E2) ? E1 : E2;
+                                    addBlueDashedLine(closerEdgeEnd, hit, true);
+
+                                    steps.push(`• <b>P${i + 1}P${j + 1}</b> chizig'i qirra davomi bilan <b>${xName}</b> yordamchi nuqtada kesishdi.`);
+
+                                    // Connect X_n to the 3rd selected point if they share a face plane
+                                    if (pts.length === 3) {
+                                        const thirdIdx = [0, 1, 2].find(idx => idx !== i && idx !== j);
+                                        const C = pts[thirdIdx].pos;
+                                        const facesX = getPointFaces(hit);
+                                        const facesC = getPointFaces(C);
+                                        if (facesX.some(f => facesC.includes(f))) {
+                                            addBlueDashedLine(hit, C, false);
+                                            steps.push(`• <b>${xName}</b> va <b>P${thirdIdx + 1}</b> nuqtalari ko'k siniq chiziq bilan bog'lanib, keyingi kesim uchi aniqlandi.`);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. If 3 points were on non-adjacent edges (no shared face pair), show base plane trace projection
+            if (pts.length === 3 && steps.length === 0 && planeOrigin && planeNormal && sectionPts.length >= 3) {
+                const baseFace = state.polyData.faces[0];
+                const b0 = state.polyData.vertices[baseFace[0]];
+                const b1 = state.polyData.vertices[baseFace[1]];
+                const b2 = state.polyData.vertices[baseFace[2]];
+                const baseNormal = new THREE.Vector3().subVectors(b1, b0).cross(new THREE.Vector3().subVectors(b2, b0)).normalize();
+
+                // Connect selected points to discovered section vertices via blue dashed construction lines
+                sectionPts.forEach((sp, idx) => {
+                    const nextSp = sectionPts[(idx + 1) % sectionPts.length];
+                    addBlueDashedLine(sp, nextSp, false);
+                });
+
+                // Extend base trace line if plane intersects base plane
+                const lineDir = new THREE.Vector3().crossVectors(planeNormal, baseNormal);
+                if (lineDir.length() > 1e-4) {
+                    lineDir.normalize();
+                    // Find a point on the base trace
+                    const baseTracePts = sectionPts.filter(p => Math.abs(baseNormal.dot(new THREE.Vector3().subVectors(p, b0))) < 1e-2);
+                    if (baseTracePts.length >= 1) {
+                        const anchor = baseTracePts[0];
+                        const ext1 = anchor.clone().addScaledVector(lineDir, state.dims.a * 0.75);
+                        const ext2 = anchor.clone().addScaledVector(lineDir, -state.dims.a * 0.75);
+                        addBlueDashedLine(ext1, ext2, true);
+                        addAuxPointMarker(ext1, 'Iz₁');
+                        addAuxPointMarker(ext2, 'Iz₂');
+                        steps.push(`• Kesuvchi tekislikning asos tekisligidagi izi (<b>Iz₁—Iz₂</b>) ko'k siniq chiziq bilan qurildi.`);
+                    }
+                }
+            }
+
+            updateConstructionStepsUI(steps);
+        }
+
+        function updateConstructionStepsUI(steps) {
+            const box = document.getElementById('construction-steps-content');
+            if (!box) return;
+            if (!steps || steps.length === 0) {
+                box.innerHTML = `
+                    <p>1. Shakl qirralari yoki uchlarida 3 ta nuqta belgilang.</p>
+                    <p>2. Bir yoqda yotgan nuqtalar <span class="text-sky-400 font-semibold">ko'k siniq chiziq</span> orqali tutashtirilib, kesim uchlari izlar usulida topiladi.</p>
+                `;
+            } else {
+                box.innerHTML = steps.map(s => `<p>${s}</p>`).join('');
+            }
+        }
+
+        function resetSectionStatsUI() {
+            document.getElementById('section-type-badge').textContent = 'Kutilmoqda';
+            document.getElementById('section-area').textContent = '—';
+            document.getElementById('section-perim').textContent = '—';
+            document.getElementById('section-sides-list').innerHTML = `<p class="italic text-slate-500">Kesim hosil qilish uchun 3 ta nuqta tanlang.</p>`;
+        }
+
+        function calculateSectionMetrics(pts) {
+            const n = pts.length;
+            const polyNames = {
+                3: 'Uchburchak',
+                4: "To'rtburchak",
+                5: 'Beshburchak',
+                6: 'Oltiburchak',
+                7: 'Yettiburchak',
+                8: 'Sakkizburchak'
+            };
+            document.getElementById('section-type-badge').textContent = polyNames[n] || `${n}-burchak`;
+
+            // Perimeter & side lengths
+            let perimeter = 0;
+            const sidesHtml = [];
+            for (let i = 0; i < n; i++) {
+                const pA = pts[i];
+                const pB = pts[(i + 1) % n];
+                const dist = pA.distanceTo(pB);
+                perimeter += dist;
+                sidesHtml.push(`
+                    <div class="flex justify-between items-center bg-slate-800/50 px-2.5 py-1 rounded-lg">
+                        <span class="text-slate-300">${i + 1}-tomon:</span>
+                        <span class="font-bold text-amber-300">${dist.toFixed(2)} sm</span>
+                    </div>
+                `);
+            }
+
+            // Area via 3D triangle fan cross-products
+            let area = 0;
+            for (let i = 1; i < n - 1; i++) {
+                const e1 = new THREE.Vector3().subVectors(pts[i], pts[0]);
+                const e2 = new THREE.Vector3().subVectors(pts[i + 1], pts[0]);
+                area += 0.5 * new THREE.Vector3().crossVectors(e1, e2).length();
+            }
+
+            document.getElementById('section-area').textContent = `${area.toFixed(2)} sm²`;
+            document.getElementById('section-perim').textContent = `${perimeter.toFixed(2)} sm`;
+            document.getElementById('section-sides-list').innerHTML = sidesHtml.join('');
+        }
+
+        // --- RAYCASTING FOR INTERACTIVE POINT PLACEMENT ---
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        const hoverTooltip = document.getElementById('hover-tooltip');
+        let currentHoverTarget = null;
+        let pointerDownPos = { x: 0, y: 0 };
+
+        function getPointerTarget(clientX, clientY) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+
+            // 1. Check vertices first (priority snap)
+            const vHits = raycaster.intersectObjects(vertexHitMeshes);
+            if (vHits.length > 0) {
+                const vIdx = vHits[0].object.userData.vertexIndex;
+                // Find an edge connected to this vertex
+                const edgeIdx = state.polyData.edges.findIndex(e => e[0] === vIdx || e[1] === vIdx);
+                const t = state.polyData.edges[edgeIdx][0] === vIdx ? 0 : 1;
+                const pos = state.polyData.vertices[vIdx].clone();
+                return {
+                    edgeIndex: edgeIdx,
+                    t,
+                    pos,
+                    text: `${state.polyData.names[vIdx]} uchi`
+                };
+            }
+
+            // 2. Check edges
+            const eHits = raycaster.intersectObjects(edgeHitMeshes);
+            if (eHits.length > 0) {
+                const edgeIdx = eHits[0].object.userData.edgeIndex;
+                const edge = state.polyData.edges[edgeIdx];
+                const A = state.polyData.vertices[edge[0]];
+                const B = state.polyData.vertices[edge[1]];
+                const hitPt = eHits[0].point;
+
+                const AB = new THREE.Vector3().subVectors(B, A);
+                const lenSq = AB.lengthSq();
+                let t = lenSq > 0 ? new THREE.Vector3().subVectors(hitPt, A).dot(AB) / lenSq : 0;
+                t = Math.max(0, Math.min(1, t));
+
+                // Snap to midpoint if close
+                if (Math.abs(t - 0.5) < 0.06) t = 0.5;
+                const snappedPos = new THREE.Vector3().lerpVectors(A, B, t);
+                const n1 = state.polyData.names[edge[0]];
+                const n2 = state.polyData.names[edge[1]];
+                const labelText = t === 0.5 ? `${n1}${n2} o'rtasi` : `${n1}${n2} qirrasi (${Math.round(t * 100)}%)`;
+
+                return {
+                    edgeIndex: edgeIdx,
+                    t,
+                    pos: snappedPos,
+                    text: labelText
+                };
+            }
+
+            return null;
+        }
+
+        renderer.domElement.addEventListener('pointermove', (e) => {
+            if (state.tool !== 'point') {
+                hoverSphere.visible = false;
+                hoverTooltip.classList.add('hidden');
+                return;
+            }
+
+            const target = getPointerTarget(e.clientX, e.clientY);
+            currentHoverTarget = target;
+
+            if (target) {
+                hoverSphere.position.copy(target.pos);
+                hoverSphere.visible = true;
+                renderer.domElement.style.cursor = 'pointer';
+
+                const rect = container.getBoundingClientRect();
+                hoverTooltip.textContent = target.text;
+                hoverTooltip.style.left = `${e.clientX - rect.left + 14}px`;
+                hoverTooltip.style.top = `${e.clientY - rect.top - 12}px`;
+                hoverTooltip.classList.remove('hidden');
+            } else {
+                hoverSphere.visible = false;
+                hoverTooltip.classList.add('hidden');
+                renderer.domElement.style.cursor = 'crosshair';
+            }
+        });
+
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+        });
+
+        renderer.domElement.addEventListener('pointerup', (e) => {
+            if (state.tool !== 'point') return;
+            // Distinguish click from camera drag
+            const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+            if (dist < 6) {
+                const target = getPointerTarget(e.clientX, e.clientY);
+                if (target) {
+                    addSelectionPoint(target.edgeIndex, target.t);
+                }
+            }
+        });
+
+        // --- E-BOARD FREEHAND DRAWING OVERLAY ---
+        const drawCanvas = document.getElementById('draw-canvas');
+        const drawCtx = drawCanvas.getContext('2d');
+        let isDrawing = false;
+
+        function resizeDrawCanvas() {
+            drawCanvas.width = container.clientWidth;
+            drawCanvas.height = container.clientHeight;
+            drawCtx.lineCap = 'round';
+            drawCtx.lineJoin = 'round';
+            drawCtx.strokeStyle = '#34d399';
+            drawCtx.lineWidth = 3;
+        }
+        resizeDrawCanvas();
+
+        drawCanvas.addEventListener('pointerdown', (e) => {
+            if (state.tool !== 'draw') return;
+            isDrawing = true;
+            const rect = drawCanvas.getBoundingClientRect();
+            drawCtx.beginPath();
+            drawCtx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+        });
+
+        drawCanvas.addEventListener('pointermove', (e) => {
+            if (!isDrawing || state.tool !== 'draw') return;
+            const rect = drawCanvas.getBoundingClientRect();
+            drawCtx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+            drawCtx.stroke();
+        });
+
+        window.addEventListener('pointerup', () => {
+            isDrawing = false;
+        });
+
+        // --- TOOLBAR & UI CONTROLS ---
+        function setActiveTool(toolName) {
+            state.tool = toolName;
+            document.querySelectorAll('.tool-btn').forEach(btn => {
+                btn.classList.remove('bg-amber-500', 'text-slate-950', 'shadow-md', 'shadow-amber-500/20');
+                btn.classList.add('bg-slate-800', 'text-slate-200');
+            });
+
+            const activeBtn = document.getElementById(`tool-${toolName}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('bg-slate-800', 'text-slate-200');
+                activeBtn.classList.add('bg-amber-500', 'text-slate-950', 'shadow-md', 'shadow-amber-500/20');
+            }
+
+            if (toolName === 'draw') {
+                drawCanvas.style.pointerEvents = 'auto';
+                drawCanvas.style.cursor = 'crosshair';
+                controls.enabled = false;
+                hoverSphere.visible = false;
+                hoverTooltip.classList.add('hidden');
+            } else {
+                drawCanvas.style.pointerEvents = 'none';
+                controls.enabled = true;
+            }
+        }
+
+        document.getElementById('tool-point').addEventListener('click', () => setActiveTool('point'));
+        document.getElementById('tool-orbit').addEventListener('click', () => setActiveTool('orbit'));
+        document.getElementById('tool-draw').addEventListener('click', () => setActiveTool('draw'));
+
+        document.getElementById('tool-clear-draw').addEventListener('click', () => {
+            drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+        });
+
+        function clearAllPoints() {
+            state.selectedPoints = [];
+            renderPointsUI();
+            computeAndRenderSection();
+        }
+        document.getElementById('clear-points-btn').addEventListener('click', clearAllPoints);
+        document.getElementById('tool-reset-all').addEventListener('click', clearAllPoints);
+
+        // Polyhedron Type Change
+        const polySelect = document.getElementById('polyhedron-select');
+        polySelect.addEventListener('change', (e) => {
+            state.polyType = e.target.value;
+            const bGroup = document.getElementById('dim-b-group');
+            const hGroup = document.getElementById('dim-h-group');
+            const labelA = document.getElementById('label-a');
+
+            bGroup.classList.add('hidden');
+            hGroup.classList.add('hidden');
+
+            if (state.polyType === 'cube') {
+                labelA.textContent = 'Kub qirrasi (a):';
+            } else if (state.polyType === 'rect_prism') {
+                labelA.textContent = 'Asos uzunligi (a):';
+                bGroup.classList.remove('hidden');
+                hGroup.classList.remove('hidden');
+            } else if (state.polyType === 'tri_prism' || state.polyType === 'sq_pyramid') {
+                labelA.textContent = 'Asos tomoni (a):';
+                hGroup.classList.remove('hidden');
+            } else if (state.polyType === 'tetrahedron') {
+                labelA.textContent = 'Tetraedr qirrasi (a):';
+            }
+
+            state.selectedPoints = [];
+            renderPolyhedron();
+            renderPointsUI();
+        });
+
+        // Dimension Inputs & Sliders Sync
+        function bindDimensionControl(key) {
+            const numInput = document.getElementById(`input-${key}`);
+            const sliderInput = document.getElementById(`slider-${key}`);
+
+            numInput.addEventListener('input', () => {
+                let val = parseFloat(numInput.value);
+                if (isNaN(val) || val < 1) val = 1;
+                if (val > 25) val = 25;
+                state.dims[key] = val;
+                sliderInput.value = Math.min(15, Math.max(2, val));
+                renderPolyhedron();
+                renderPointsUI();
+            });
+
+            sliderInput.addEventListener('input', () => {
+                const val = parseFloat(sliderInput.value);
+                state.dims[key] = val;
+                numInput.value = val;
+                renderPolyhedron();
+                renderPointsUI();
+            });
+        }
+        bindDimensionControl('a');
+        bindDimensionControl('b');
+        bindDimensionControl('h');
+
+        document.getElementById('reset-dims-btn').addEventListener('click', () => {
+            state.dims = { a: 6, b: 4, h: 7 };
+            ['a', 'b', 'h'].forEach(k => {
+                document.getElementById(`input-${k}`).value = state.dims[k];
+                document.getElementById(`slider-${k}`).value = state.dims[k];
+            });
+            renderPolyhedron();
+            renderPointsUI();
+        });
+
+        // Opacity & Labels Controls
+        document.getElementById('opacity-slider').addEventListener('input', (e) => {
+            const pct = parseInt(e.target.value);
+            state.opacity = pct / 100;
+            document.getElementById('opacity-val').textContent = `${pct}%`;
+            polyGroup.children.forEach(child => {
+                if (child.isMesh && child.material && child.material.transparent) {
+                    child.material.opacity = state.opacity;
+                }
+            });
+        });
+
+        document.getElementById('toggle-labels').addEventListener('change', (e) => {
+            state.showLabels = e.target.checked;
+            labelsLayer.style.display = state.showLabels ? 'block' : 'none';
+        });
+
+        function setHelpersVisibility(visible) {
+            state.showHelpers = visible;
+            helperGroup.visible = visible;
+            helperLabelElements.forEach(item => {
+                item.el.style.display = (visible && state.showLabels) ? 'block' : 'none';
+            });
+            const checkbox = document.getElementById('toggle-helpers');
+            if (checkbox) checkbox.checked = visible;
+
+            const btn = document.getElementById('tool-helpers');
+            if (btn) {
+                if (visible) {
+                    btn.classList.add('bg-sky-500/20', 'text-sky-300', 'border-sky-400/50');
+                    btn.classList.remove('bg-slate-800', 'text-slate-400', 'border-slate-700');
+                } else {
+                    btn.classList.remove('bg-sky-500/20', 'text-sky-300', 'border-sky-400/50');
+                    btn.classList.add('bg-slate-800', 'text-slate-400', 'border-slate-700');
+                }
+            }
+        }
+
+        document.getElementById('toggle-helpers').addEventListener('change', (e) => {
+            setHelpersVisibility(e.target.checked);
+        });
+
+        document.getElementById('tool-helpers').addEventListener('click', () => {
+            setHelpersVisibility(!state.showHelpers);
+        });
+
+        // Camera Angle (Rakurs) Presets
+        document.querySelectorAll('.view-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.view-btn').forEach(b => {
+                    b.classList.remove('bg-sky-600', 'text-white');
+                    b.classList.add('bg-slate-800', 'text-slate-200');
+                });
+                e.currentTarget.classList.remove('bg-slate-800', 'text-slate-200');
+                e.currentTarget.classList.add('bg-sky-600', 'text-white');
+
+                const view = e.currentTarget.getAttribute('data-view');
+                controls.target.set(0, 0, 0);
+                if (view === 'iso') camera.position.set(11, 9, 13);
+                else if (view === 'front') camera.position.set(0, 1, 17);
+                else if (view === 'side') camera.position.set(17, 1, 0);
+                else if (view === 'top') camera.position.set(0, 18, 0.01);
+                controls.update();
+            });
+        });
+
+        // Quick Cross-Section Presets (Tezkor namunalar)
+        document.getElementById('preset-1').addEventListener('click', () => {
+            state.selectedPoints = [];
+            const maxE = state.polyData.edges.length;
+            if (state.polyType === 'cube' || state.polyType === 'rect_prism') {
+                // Diagonal rectangle A - C - C1
+                state.selectedPoints = [
+                    { edgeIndex: 0, t: 0, pos: new THREE.Vector3(), label: 'P1' },
+                    { edgeIndex: 1, t: 1, pos: new THREE.Vector3(), label: 'P2' },
+                    { edgeIndex: 5, t: 1, pos: new THREE.Vector3(), label: 'P3' }
+                ];
+            } else {
+                state.selectedPoints = [
+                    { edgeIndex: 0, t: 0, pos: new THREE.Vector3(), label: 'P1' },
+                    { edgeIndex: 1, t: 1, pos: new THREE.Vector3(), label: 'P2' },
+                    { edgeIndex: Math.min(maxE - 1, 4), t: 0.5, pos: new THREE.Vector3(), label: 'P3' }
+                ];
+            }
+            updateSelectedPointsPositions();
+            renderPointsUI();
+            computeAndRenderSection();
+        });
+
+        document.getElementById('preset-2').addEventListener('click', () => {
+            state.selectedPoints = [];
+            const maxE = state.polyData.edges.length;
+            state.selectedPoints = [
+                { edgeIndex: 0, t: 0.5, pos: new THREE.Vector3(), label: 'P1' },
+                { edgeIndex: 3, t: 0.5, pos: new THREE.Vector3(), label: 'P2' },
+                { edgeIndex: Math.min(maxE - 1, 8), t: 0.5, pos: new THREE.Vector3(), label: 'P3' }
+            ];
+            updateSelectedPointsPositions();
+            renderPointsUI();
+            computeAndRenderSection();
+        });
+
+        document.getElementById('preset-3').addEventListener('click', () => {
+            state.selectedPoints = [];
+            if (state.polyType === 'cube' || state.polyType === 'rect_prism') {
+                // Classic Regular Hexagon Cross-Section of a Cube!
+                state.selectedPoints = [
+                    { edgeIndex: 0, t: 0.5, pos: new THREE.Vector3(), label: 'P1' }, // AB mid
+                    { edgeIndex: 1, t: 0.5, pos: new THREE.Vector3(), label: 'P2' }, // BC mid
+                    { edgeIndex: 10, t: 0.5, pos: new THREE.Vector3(), label: 'P3' } // CC1 mid
+                ];
+            } else {
+                const maxE = state.polyData.edges.length;
+                state.selectedPoints = [
+                    { edgeIndex: 0, t: 0.3, pos: new THREE.Vector3(), label: 'P1' },
+                    { edgeIndex: 2, t: 0.7, pos: new THREE.Vector3(), label: 'P2' },
+                    { edgeIndex: Math.min(maxE - 1, 5), t: 0.4, pos: new THREE.Vector3(), label: 'P3' }
+                ];
+            }
+            updateSelectedPointsPositions();
+            renderPointsUI();
+            computeAndRenderSection();
+        });
+
+        // Toast Helper
+        let toastTimer = null;
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            document.getElementById('toast-msg').textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+        }
+
+        // --- 3D LABEL PROJECTION & ANIMATION LOOP ---
+        function projectToScreen(vec3) {
+            const v = vec3.clone().project(camera);
+            const widthHalf = container.clientWidth / 2;
+            const heightHalf = container.clientHeight / 2;
+            return {
+                x: (v.x * widthHalf) + widthHalf,
+                y: -(v.y * heightHalf) + heightHalf,
+                visible: v.z < 1
+            };
+        }
+
+        function update2DLabels() {
+            if (!state.showLabels || !state.polyData) return;
+
+            vertexLabelElements.forEach(item => {
+                const pos3D = state.polyData.vertices[item.vertexIndex];
+                const screen = projectToScreen(pos3D);
+                if (screen.visible) {
+                    item.el.style.display = 'block';
+                    item.el.style.left = `${screen.x}px`;
+                    item.el.style.top = `${screen.y}px`;
+                } else {
+                    item.el.style.display = 'none';
+                }
+            });
+
+            sectionLabelElements.forEach(item => {
+                const screen = projectToScreen(item.pos);
+                if (screen.visible) {
+                    item.el.style.display = 'block';
+                    item.el.style.left = `${screen.x}px`;
+                    item.el.style.top = `${screen.y}px`;
+                } else {
+                    item.el.style.display = 'none';
+                }
+            });
+
+            helperLabelElements.forEach(item => {
+                if (!state.showHelpers) {
+                    item.el.style.display = 'none';
+                    return;
+                }
+                const screen = projectToScreen(item.pos);
+                if (screen.visible) {
+                    item.el.style.display = 'block';
+                    item.el.style.left = `${screen.x}px`;
+                    item.el.style.top = `${screen.y}px`;
+                } else {
+                    item.el.style.display = 'none';
+                }
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            update2DLabels();
+            renderer.render(scene, camera);
+        }
+
+        // Window Resize Handler
+        window.addEventListener('resize', () => {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            resizeDrawCanvas();
+        });
+
+        // Start Studio on Load
+        window.onload = function () {
+            renderPolyhedron();
+            animate();
+        };
+    </script>
+</body>
+</html>
